@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Starlight Chart — Slingshot or Starve</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #05070f; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: #e8ecf4; }
+  #chart { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #ui { position: fixed; inset: 0; pointer-events: none; }
+  #ui button { pointer-events: auto; }
+
+  #topbar {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 10px 16px 8px;
+    background: linear-gradient(180deg, rgba(5,7,15,0.88), rgba(5,7,15,0.45) 80%, transparent);
+  }
+  #topbar .title { font-size: 21px; font-weight: 800; letter-spacing: 2px; }
+  #topbar .twist { color: #ffd94d; font-size: 15px; letter-spacing: 1px; }
+  #topbar .sys { font-size: 13px; color: #c8d2e4; margin-top: 2px; letter-spacing: 0.5px; }
+  #topbar .gate { color: #ffd94d; font-weight: 700; }
+
+  #resources {
+    position: absolute; top: 74px; right: 14px; width: 218px;
+    background: rgba(8, 12, 24, 0.82); border: 1px solid rgba(126, 180, 255, 0.28);
+    border-radius: 8px; padding: 10px 12px;
+  }
+  #resources .res { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 0; font-size: 14px; }
+  #resources .res-label { font-weight: 700; letter-spacing: 1px; font-size: 12px; }
+  #resources .res-value { font-variant-numeric: tabular-nums; font-weight: 600; }
+  #resources .res.small { font-size: 11px; color: #9fb4d8; padding-top: 6px; border-top: 1px solid rgba(126,180,255,0.2); margin-top: 6px; display: block; }
+  #resources .fuel.low .res-value { color: #ff5a4d; }
+  #resources .fuelbar { flex: 1; height: 6px; background: #1c2733; border-radius: 3px; margin: 0 8px; overflow: hidden; }
+  #resources .fuelbar span { display: block; height: 100%; background: #ffb347; }
+  #resources .fuel { align-items: center; }
+
+  #log {
+    position: absolute; top: 348px; right: 14px; width: 218px; max-height: 260px; overflow: hidden;
+    background: rgba(8, 12, 24, 0.82); border: 1px solid rgba(126, 180, 255, 0.28);
+    border-radius: 8px; padding: 10px 12px;
+  }
+  #log .log-title { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #7ef0d4; margin-bottom: 6px; }
+  #log .log-line { font-size: 12px; line-height: 1.45; color: #c8d2e4; margin-bottom: 5px; }
+  #log .log-line:first-of-type { color: #ffffff; }
+
+  #scan-btn {
+    position: absolute; right: 14px; bottom: 64px;
+    background: #12324a; color: #7ef0d4; border: 1px solid #7ef0d4;
+    font-size: 14px; font-weight: 700; letter-spacing: 1px;
+    padding: 10px 18px; border-radius: 8px; cursor: pointer;
+  }
+  #scan-btn:hover { background: #1a4a6a; }
+
+  #hints {
+    position: absolute; left: 0; right: 0; bottom: 0; text-align: center;
+    padding: 8px; font-size: 13px; color: #9fb4d8;
+    background: linear-gradient(0deg, rgba(5,7,15,0.88), transparent);
+  }
+  #hints b { color: #e8ecf4; }
+
+  #banner {
+    position: absolute; top: 108px; left: 50%; transform: translateX(-50%);
+    width: 520px; max-width: 80vw; text-align: center;
+    background: rgba(20, 16, 4, 0.92); border: 1px solid #ffd94d; border-radius: 10px;
+    padding: 14px 20px;
+  }
+  #banner .banner-title { font-size: 19px; font-weight: 800; letter-spacing: 2px; color: #ffd94d; }
+  #banner .banner-text { font-size: 14px; line-height: 1.5; margin-top: 6px; color: #f2ead0; }
+
+  #toast {
+    position: absolute; bottom: 118px; left: 50%; transform: translateX(-50%);
+    background: rgba(8, 12, 24, 0.9); border: 1px solid rgba(126, 180, 255, 0.5);
+    border-radius: 6px; padding: 8px 16px; font-size: 14px; font-weight: 600;
+  }
+
+  #world-card, #station-panel {
+    position: absolute; left: 16px; bottom: 52px; width: 330px;
+    background: rgba(8, 12, 24, 0.92); border: 1px solid rgba(126, 240, 212, 0.5);
+    border-radius: 10px; padding: 14px 16px;
+  }
+  .card-title { font-size: 17px; font-weight: 800; letter-spacing: 1px; }
+  .card-row { font-size: 13px; color: #c8d2e4; margin-top: 6px; line-height: 1.45; }
+  .card-row.keystone { color: #ffd94d; font-weight: 700; }
+  .card-actions { margin-top: 12px; display: flex; gap: 8px; }
+  .card-actions button, .shop-row button {
+    background: #12324a; color: #e8ecf4; border: 1px solid #57c8ff;
+    padding: 7px 12px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .card-actions button:hover, .shop-row button:hover:not(:disabled) { background: #1a4a6a; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .shop-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; padding: 5px 0; border-top: 1px solid rgba(126,180,255,0.15); }
+  .shop-note { font-size: 12px; color: #ffd94d; margin: 6px 0; }
+
+  #screen {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(5, 7, 15, 0.72); pointer-events: auto;
+  }
+  .screen-inner { text-align: center; max-width: 640px; padding: 24px; }
+  .screen-kicker { font-size: 12px; letter-spacing: 3px; color: #7ef0d4; font-weight: 700; }
+  .screen-inner h1 { font-size: 52px; letter-spacing: 6px; margin: 10px 0 4px; }
+  .screen-twist { font-size: 20px; letter-spacing: 4px; color: #ffd94d; font-weight: 800; }
+  .screen-blurb { font-size: 15px; line-height: 1.6; color: #c8d2e4; margin: 16px 0; }
+  .screen-charts { font-size: 13px; line-height: 1.8; color: #9fb4d8; }
+  .screen-keys { font-size: 13px; color: #9fb4d8; margin: 14px 0 20px; }
+  .screen-stats { font-size: 15px; line-height: 2; color: #e8ecf4; margin: 12px 0 20px; }
+  .screen-inner button {
+    background: #ffd94d; color: #1c1405; border: none; font-size: 17px; font-weight: 800;
+    letter-spacing: 2px; padding: 13px 30px; border-radius: 8px; cursor: pointer;
+  }
+  .screen-inner button:hover { background: #ffe27a; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="chart" width="1280" height="800"></canvas>
+<div id="ui">
+  <div id="topbar"></div>
+  <div id="resources"></div>
+  <div id="log"></div>
+  <button id="scan-btn">SCAN (SPACE)</button>
+  <div id="banner" class="hidden"></div>
+  <div id="toast" class="hidden"></div>
+  <div id="world-card" class="hidden"></div>
+  <div id="station-panel" class="hidden"></div>
+  <div id="hints"></div>
+  <div id="screen"></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
